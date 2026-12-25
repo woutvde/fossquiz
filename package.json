@@ -1,0 +1,20 @@
+{
+  "name": "fossquiz",
+  "version": "1.0.0",
+  "description": "Free and open source quiz creation and hosting system",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "quiz",
+    "open-source",
+    "self-hosted",
+    "education"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

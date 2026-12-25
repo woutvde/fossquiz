@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Quiz — fossquiz</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1><a href="/admin">← Quizzes</a> <span class="text-muted" style="font-weight:400;">/ edit</span></h1>
+      <nav class="nav">
+        <button class="btn btn-primary" onclick="saveQuiz()">Save Quiz</button>
+      </nav>
+    </div>
+
+    <div class="card">
+      <div class="form-group">
+        <label for="title">Quiz Title</label>
+        <input type="text" id="title" placeholder="e.g. General Knowledge 101">
+      </div>
+      <div class="form-group">
+        <label for="description">Description (optional)</label>
+        <textarea id="description" placeholder="A short description of this quiz..."></textarea>
+      </div>
+    </div>
+
+    <div class="flex justify-between items-center mb-2">
+      <h2 style="font-size:1.25rem;">Questions</h2>
+      <button class="btn btn-secondary btn-sm" onclick="addQuestion()">+ Add Question</button>
+    </div>
+
+    <div id="questions"></div>
+
+    <div id="share-section" class="hidden">
+      <div class="card">
+        <h3>Share this quiz</h3>
+        <p class="text-sm text-muted mb-2">Anyone with this link can take the quiz:</p>
+        <div class="share-box">
+          <input type="text" id="share-url" readonly>
+          <button class="btn btn-secondary btn-sm" onclick="copyShareUrl()">Copy</button>
+          <a id="play-link" href="#" target="_blank" class="btn btn-primary btn-sm">Open</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <button class="btn btn-primary" onclick="saveQuiz()">Save Quiz</button>
+      <a href="/admin" class="btn btn-secondary">Cancel</a>
+    </div>
+  </div>
+
+  <script>
+    const pathParts = location.pathname.split('/');
+    const quizId = pathParts[pathParts.length - 1];
+    const isNew = quizId === 'new';
+    let questions = [];
+
+    async function init() {
+      if (!isNew) {
+        const res = await fetch(`/api/quizzes/${quizId}`);
+        if (!res.ok) {
+          alert('Quiz not found');
+          location.href = '/admin';
+          return;
+        }
+        const quiz = await res.json();
+        document.getElementById('title').value = quiz.title;
+        document.getElementById('description').value = quiz.description || '';
+        questions = quiz.questions;
+        showShareSection(quiz);
+      }
+      renderQuestions();
+    }
+
+    function showShareSection(quiz) {
+      const url = `${location.origin}/q/${quiz.code}`;
+      document.getElementById('share-url').value = url;
+      document.getElementById('play-link').href = url;
+      document.getElementById('share-section').classList.remove('hidden');
+    }
+
+    function copyShareUrl() {
+      const input = document.getElementById('share-url');
+      input.select();
+      document.execCommand('copy');
+      toast('Link copied!');
+    }
+
+    function addQuestion() {
+      questions.push({
+        text: '',
+        type: 'multiple_choice',
+        options: ['', ''],
+        correct: 0,
+      });
+      renderQuestions();
+    }
+
+    function removeQuestion(idx) {
+      questions.splice(idx, 1);
+      renderQuestions();
+    }
+
+    function addOption(qIdx) {
+      questions[qIdx].options.push('');
+      renderQuestions();
+    }
+
+    function removeOption(qIdx, oIdx) {
+      if (questions[qIdx].options.length <= 2) return;
+      questions[qIdx].options.splice(oIdx, 1);
+      if (questions[qIdx].correct >= questions[qIdx].options.length) {
+        questions[qIdx].correct = 0;
+      }
+      renderQuestions();
+    }
+
+    function renderQuestions() {
+      const el = document.getElementById('questions');
+      if (questions.length === 0) {
+        el.innerHTML = `<div class="empty-state"><p>No questions yet.</p><button class="btn btn-secondary" onclick="addQuestion()">+ Add Question</button></div>`;
+        return;
+      }
+
+      el.innerHTML = questions.map((q, qi) => `
+        <div class="question-block">
+          <div class="q-header">
+            <span class="q-number">Question ${qi + 1}</span>
+            <button class="btn btn-danger btn-sm" onclick="removeQuestion(${qi})">Remove</button>
+          </div>
+          <div class="form-group">
+            <input type="text" placeholder="Question text..." value="${escapeAttr(q.text)}"
+              onchange="questions[${qi}].text = this.value">
+          </div>
+          <div class="form-group">
+            <label>Options (select the correct answer)</label>
+            ${q.options.map((opt, oi) => `
+              <div class="option-row">
+                <input type="radio" name="correct-${qi}" ${q.correct === oi ? 'checked' : ''}
+                  onchange="questions[${qi}].correct = ${oi}">
+                <input type="text" placeholder="Option ${oi + 1}" value="${escapeAttr(opt)}"
+                  onchange="questions[${qi}].options[${oi}] = this.value">
+                <button class="btn btn-danger btn-sm" onclick="removeOption(${qi}, ${oi})"
+                  ${q.options.length <= 2 ? 'style="visibility:hidden"' : ''}>×</button>
+              </div>
+            `).join('')}
+            <button class="btn btn-secondary btn-sm mt-1" onclick="addOption(${qi})">+ Add Option</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function saveQuiz() {
+      const title = document.getElementById('title').value.trim();
+      const description = document.getElementById('description').value.trim();
+
+      if (!title) {
+        toast('Please enter a quiz title');
+        return;
+      }
+
+      const validQuestions = questions.filter(q => q.text.trim() && q.options.some(o => o.trim()));
+      if (validQuestions.length === 0) {
+        toast('Please add at least one question');
+        return;
+      }
+
+      const payload = {
+        title,
+        description,
+        questions: validQuestions.map(q => ({
+          id: q.id,
+          text: q.text.trim(),
+          type: 'multiple_choice',
+          options: q.options.map(o => o.trim()),
+          correct: q.correct,
+        })),
+      };
+
+      const url = isNew ? '/api/quizzes' : `/api/quizzes/${quizId}`;
+      const method = isNew ? 'POST' : 'PUT';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const quiz = await res.json();
+        toast('Quiz saved!');
+        if (isNew) {
+          location.href = `/admin/quiz/${quiz.id}`;
+        } else {
+          showShareSection(quiz);
+        }
+      } else {
+        const err = await res.json();
+        toast('Error: ' + err.error);
+      }
+    }
+
+    function escapeAttr(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function toast(msg) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
