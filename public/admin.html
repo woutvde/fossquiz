@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — fossquiz</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1><a href="/">fossquiz</a> <span class="text-muted" style="font-weight:400;">/ admin</span></h1>
+      <nav class="nav">
+        <a href="/admin/quiz/new" class="btn btn-primary">+ New Quiz</a>
+      </nav>
+    </div>
+
+    <div id="quiz-list">
+      <p class="text-muted">Loading...</p>
+    </div>
+  </div>
+
+  <script>
+    async function loadQuizzes() {
+      const res = await fetch('/api/quizzes');
+      const quizzes = await res.json();
+      const el = document.getElementById('quiz-list');
+
+      if (quizzes.length === 0) {
+        el.innerHTML = `
+          <div class="empty-state">
+            <p>No quizzes yet. Create your first one!</p>
+            <a href="/admin/quiz/new" class="btn btn-primary">+ New Quiz</a>
+          </div>
+        `;
+        return;
+      }
+
+      el.innerHTML = quizzes.map(q => `
+        <div class="quiz-item">
+          <div class="quiz-info">
+            <h3>${escapeHtml(q.title)}</h3>
+            <div class="quiz-meta">
+              <span class="badge badge-code">${q.code}</span>
+              ${q.questionCount} question${q.questionCount !== 1 ? 's' : ''}
+              · created ${new Date(q.createdAt).toLocaleDateString()}
+            </div>
+          </div>
+          <div class="quiz-actions">
+            <a href="/q/${q.code}" class="btn btn-secondary btn-sm" target="_blank">Play</a>
+            <a href="/admin/results/${q.id}" class="btn btn-secondary btn-sm">Results</a>
+            <a href="/admin/quiz/${q.id}" class="btn btn-secondary btn-sm">Edit</a>
+            <button class="btn btn-danger btn-sm" onclick="deleteQuiz('${q.id}', '${escapeHtml(q.title)}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteQuiz(id, title) {
+      if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
+      await fetch(`/api/quizzes/${id}`, { method: 'DELETE' });
+      loadQuizzes();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    loadQuizzes();
+  </script>
+</body>
+</html>

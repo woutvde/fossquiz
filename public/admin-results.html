@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Results — fossquiz</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1><a href="/admin">← Quizzes</a> <span class="text-muted" style="font-weight:400;">/ results</span></h1>
+      <nav class="nav">
+        <a id="edit-link" href="#" class="btn btn-secondary">Edit Quiz</a>
+        <a id="play-link" href="#" target="_blank" class="btn btn-primary">Open Quiz</a>
+      </nav>
+    </div>
+
+    <div id="quiz-info" class="mb-4"></div>
+    <div id="stats" class="stats-grid mb-4"></div>
+
+    <h2 style="font-size:1.25rem; margin-bottom:1rem;">Submissions</h2>
+    <div id="submissions">
+      <p class="text-muted">Loading...</p>
+    </div>
+  </div>
+
+  <script>
+    const quizId = location.pathname.split('/').pop();
+
+    async function init() {
+      const [quizRes, subsRes, statsRes] = await Promise.all([
+        fetch(`/api/quizzes/${quizId}`),
+        fetch(`/api/quizzes/${quizId}/submissions`),
+        fetch(`/api/quizzes/${quizId}/stats`),
+      ]);
+
+      if (!quizRes.ok) {
+        document.getElementById('quiz-info').innerHTML = '<p class="text-muted">Quiz not found.</p>';
+        return;
+      }
+
+      const quiz = await quizRes.json();
+      const submissions = await subsRes.json();
+      const stats = await statsRes.json();
+
+      document.getElementById('edit-link').href = `/admin/quiz/${quiz.id}`;
+      document.getElementById('play-link').href = `/q/${quiz.code}`;
+
+      document.getElementById('quiz-info').innerHTML = `
+        <div class="card">
+          <h2>${escapeHtml(quiz.title)}</h2>
+          ${quiz.description ? `<p class="text-muted">${escapeHtml(quiz.description)}</p>` : ''}
+          <div class="mt-2">
+            <span class="badge badge-code">${quiz.code}</span>
+            <span class="text-sm text-muted">· ${quiz.questions.length} questions</span>
+          </div>
+          <div class="share-box mt-2">
+            <input type="text" value="${location.origin}/q/${quiz.code}" readonly id="share-url">
+            <button class="btn btn-secondary btn-sm" onclick="copyShareUrl()">Copy Link</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('stats').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-value">${stats.totalSubmissions}</div>
+          <div class="stat-label">Submissions</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.totalSubmissions > 0 ? stats.averageScore.toFixed(1) : '—'}</div>
+          <div class="stat-label">Avg Score</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.totalSubmissions > 0 ? stats.highestScore : '—'}</div>
+          <div class="stat-label">Highest</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${stats.totalSubmissions > 0 ? stats.lowestScore : '—'}</div>
+          <div class="stat-label">Lowest</div>
+        </div>
+      `;
+
+      const subsEl = document.getElementById('submissions');
+      if (submissions.length === 0) {
+        subsEl.innerHTML = `<div class="empty-state"><p>No submissions yet. Share the quiz link to collect responses.</p></div>`;
+        return;
+      }
+
+      subsEl.innerHTML = `
+        <div class="card" style="padding:0; overflow:hidden;">
+          <table class="results-table">
+            <thead>
+              <tr><th>Name</th><th>Score</th><th>Submitted</th></tr>
+            </thead>
+            <tbody>
+              ${submissions.map(s => {
+                const pct = s.totalQuestions > 0 ? (s.score / s.totalQuestions) * 100 : 0;
+                const cls = pct >= 70 ? 'score-high' : pct >= 40 ? 'score-mid' : 'score-low';
+                return `
+                  <tr>
+                    <td>${escapeHtml(s.participantName)}</td>
+                    <td><span class="score-pill ${cls}">${s.score}/${s.totalQuestions}</span></td>
+                    <td class="text-muted">${new Date(s.submittedAt).toLocaleString()}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function copyShareUrl() {
+      const input = document.getElementById('share-url');
+      input.select();
+      document.execCommand('copy');
+      toast('Link copied!');
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function toast(msg) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    init();
+  </script>
+</body>
+</html>

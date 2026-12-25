@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Take Quiz — fossquiz</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container" style="max-width:720px;">
+    <div id="app">
+      <p class="text-muted" style="text-align:center; padding:4rem 0;">Loading quiz...</p>
+    </div>
+  </div>
+
+  <script>
+    const code = location.pathname.split('/').pop();
+    let quiz = null;
+    let currentQuestion = 0;
+    let answers = {};
+    let participantName = '';
+
+    async function init() {
+      const res = await fetch(`/api/quizzes/${code}/public`);
+      if (!res.ok) {
+        renderError('Quiz not found. Check the link and try again.');
+        return;
+      }
+      quiz = await res.json();
+      renderStart();
+    }
+
+    function renderError(msg) {
+      document.getElementById('app').innerHTML = `
+        <div class="empty-state">
+          <p style="font-size:1.1rem;">${escapeHtml(msg)}</p>
+          <a href="/" class="btn btn-secondary mt-2">Go to fossquiz</a>
+        </div>
+      `;
+    }
+
+    function renderStart() {
+      document.getElementById('app').innerHTML = `
+        <div class="quiz-header">
+          <h1>${escapeHtml(quiz.title)}</h1>
+          ${quiz.description ? `<p>${escapeHtml(quiz.description)}</p>` : ''}
+          <p class="text-sm text-muted mt-2">${quiz.questions.length} question${quiz.questions.length !== 1 ? 's' : ''}</p>
+        </div>
+        <div class="card">
+          <div class="form-group">
+            <label for="name">Your Name (optional)</label>
+            <input type="text" id="name" placeholder="Enter your name..." maxlength="100">
+          </div>
+          <button class="btn btn-primary" style="width:100%; font-size:1rem; padding:0.75rem;" onclick="startQuiz()">
+            Start Quiz →
+          </button>
+        </div>
+      `;
+    }
+
+    function startQuiz() {
+      participantName = document.getElementById('name').value.trim() || 'Anonymous';
+      currentQuestion = 0;
+      answers = {};
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = quiz.questions[currentQuestion];
+      const progress = ((currentQuestion) / quiz.questions.length) * 100;
+      const selected = answers[q.id];
+
+      document.getElementById('app').innerHTML = `
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${progress}%"></div>
+        </div>
+        <p class="text-sm text-muted mb-2">Question ${currentQuestion + 1} of ${quiz.questions.length}</p>
+        <div class="question-card">
+          <div class="q-text">${escapeHtml(q.text)}</div>
+          <div class="q-options">
+            ${q.options.map((opt, oi) => `
+              <label class="option-label ${selected === oi ? 'selected' : ''}" onclick="selectOption('${q.id}', ${oi})">
+                <input type="radio" name="q-${q.id}" ${selected === oi ? 'checked' : ''}>
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+        <div class="flex justify-between">
+          ${currentQuestion > 0
+            ? `<button class="btn btn-secondary" onclick="prevQuestion()">← Previous</button>`
+            : '<div></div>'}
+          ${currentQuestion < quiz.questions.length - 1
+            ? `<button class="btn btn-primary" onclick="nextQuestion()">Next →</button>`
+            : `<button class="btn btn-primary" onclick="submitQuiz()">Submit Quiz</button>`}
+        </div>
+      `;
+    }
+
+    function selectOption(questionId, optionIdx) {
+      answers[questionId] = optionIdx;
+      renderQuestion();
+    }
+
+    function nextQuestion() {
+      if (currentQuestion < quiz.questions.length - 1) {
+        currentQuestion++;
+        renderQuestion();
+      }
+    }
+
+    function prevQuestion() {
+      if (currentQuestion > 0) {
+        currentQuestion--;
+        renderQuestion();
+      }
+    }
+
+    async function submitQuiz() {
+      const unanswered = quiz.questions.filter(q => answers[q.id] === undefined);
+      if (unanswered.length > 0) {
+        if (!confirm(`You have ${unanswered.length} unanswered question${unanswered.length !== 1 ? 's' : ''}. Submit anyway?`)) {
+          return;
+        }
+      }
+
+      const payload = {
+        participantName,
+        answers: quiz.questions.map(q => ({
+          questionId: q.id,
+          selected: answers[q.id] ?? -1,
+        })),
+      };
+
+      const res = await fetch(`/api/quizzes/${quiz.id}/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        alert('Failed to submit. Please try again.');
+        return;
+      }
+
+      const result = await res.json();
+      renderResult(result);
+    }
+
+    function renderResult(result) {
+      const pct = result.totalQuestions > 0 ? Math.round((result.score / result.totalQuestions) * 100) : 0;
+      let message = '';
+      if (pct >= 80) message = 'Excellent work! 🎉';
+      else if (pct >= 60) message = 'Good job! 👍';
+      else if (pct >= 40) message = 'Not bad. Keep practicing!';
+      else message = 'Better luck next time!';
+
+      document.getElementById('app').innerHTML = `
+        <div class="card result-card">
+          <h2>Quiz Complete!</h2>
+          <div class="result-score">${result.score}<span style="font-size:2rem; color:var(--text-muted);">/${result.totalQuestions}</span></div>
+          <p class="result-label">${pct}% correct</p>
+          <p class="mt-2" style="font-size:1.1rem;">${message}</p>
+          <p class="text-sm text-muted mt-4">Thanks for participating, ${escapeHtml(participantName)}!</p>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fossquiz — Free & Open Source Quiz System</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1><a href="/">fossquiz</a></h1>
+      <nav class="nav">
+        <a href="/admin" class="btn btn-primary">Admin Panel</a>
+      </nav>
+    </div>
+
+    <div class="card" style="text-align:center; padding: 4rem 2rem;">
+      <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">Create & Share Quizzes</h1>
+      <p class="text-muted" style="font-size: 1.1rem; max-width: 500px; margin: 0 auto 2rem;">
+        A free, open-source, self-hosted quiz system. No accounts, no billing, no limits.
+        Create a quiz, share the link, collect responses.
+      </p>
+      <div class="flex gap-2" style="justify-content:center;">
+        <a href="/admin" class="btn btn-primary" style="font-size: 1rem; padding: 0.75rem 2rem;">Get Started</a>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:1rem; margin-top:2rem;">
+      <div class="card">
+        <h3>📝 Create</h3>
+        <p class="text-sm text-muted">Build quizzes with multiple choice questions. Set correct answers, add as many questions as you need.</p>
+      </div>
+      <div class="card">
+        <h3>🔗 Share</h3>
+        <p class="text-sm text-muted">Every quiz gets a short code. Share the link and anyone can take the quiz — no sign-up required.</p>
+      </div>
+      <div class="card">
+        <h3>📊 Results</h3>
+        <p class="text-sm text-muted">View all submissions, scores, and statistics from your admin panel in real time.</p>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <h3>URLs</h3>
+      <table class="results-table">
+        <tr><td><strong>/admin</strong></td><td class="text-muted">Control panel — create and manage quizzes</td></tr>
+        <tr><td><strong>/q/&#123;code&#125;</strong></td><td class="text-muted">Play view — participants take the quiz</td></tr>
+        <tr><td><strong>/admin/results/&#123;id&#125;</strong></td><td class="text-muted">Results dashboard for a quiz</td></tr>
+      </table>
+    </div>
+
+    <p class="text-muted text-sm" style="text-align:center; margin-top:3rem;">
+      fossquiz is free and open source software. Self-host it anywhere.
+    </p>
+  </div>
+</body>
+</html>
